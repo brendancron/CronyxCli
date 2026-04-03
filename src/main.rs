@@ -1,8 +1,10 @@
 use std::path::PathBuf;
 
-use anyhow::Result;
+use anyhow::{anyhow, Context, Result};
 use clap::{Parser, Subcommand};
 
+mod compiler;
+mod manifest;
 mod paths;
 mod platform;
 mod toolchain;
@@ -59,10 +61,7 @@ fn main() -> Result<()> {
             ToolchainCommands::List => toolchain::list(),
             ToolchainCommands::Uninstall { version } => toolchain::uninstall(&version),
         },
-        Commands::Run { .. } => {
-            eprintln!("error: `cronyx run` is not yet implemented");
-            std::process::exit(1);
-        }
+        Commands::Run { file, args } => cmd_run(file, args),
         Commands::Build { .. } => {
             eprintln!("error: `cronyx build` is not yet implemented");
             std::process::exit(1);
@@ -76,4 +75,35 @@ fn main() -> Result<()> {
             Ok(())
         }
     }
+}
+
+fn cmd_run(file: Option<PathBuf>, args: Vec<String>) -> Result<()> {
+    let (entry_file, required_version) = if let Some(path) = file {
+        // File mode — bypass manifest discovery
+        (path, None)
+    } else {
+        // Manifest mode — walk up from CWD
+        let manifest_path = manifest::find().ok_or_else(|| {
+            anyhow!(
+                "no cronyx.toml found in current directory or any parent\n\
+                 hint: run `cronyx new <name>` to create a new project, \
+                 or `cronyx run <file.cx>` to run a file directly"
+            )
+        })?;
+        let manifest = manifest::load(&manifest_path)?;
+        let manifest_dir = manifest_path.parent().unwrap();
+        let entry = manifest.entry_file(manifest_dir);
+        let version = manifest.compiler.map(|c| c.version);
+        (entry, version)
+    };
+
+    let compiler = compiler::resolve(required_version.as_deref())?;
+
+    let status = std::process::Command::new(&compiler)
+        .arg(&entry_file)
+        .args(&args)
+        .status()
+        .with_context(|| format!("failed to run {}", compiler.display()))?;
+
+    std::process::exit(status.code().unwrap_or(1));
 }
