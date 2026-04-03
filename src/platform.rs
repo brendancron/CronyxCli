@@ -34,3 +34,17 @@ pub fn compiler_binary_name() -> &'static str {
         "cronyxc"
     }
 }
+
+/// Rust target triple used in CronyxLang release asset filenames.
+///
+/// e.g. "aarch64-apple-darwin", "x86_64-pc-windows-msvc"
+pub fn compiler_target_triple() -> &'static str {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("macos", "aarch64") => "aarch64-apple-darwin",
+        ("macos", "x86_64") => "x86_64-apple-darwin",
+        ("linux", "x86_64") => "x86_64-unknown-linux-gnu",
+        ("linux", "aarch64") => "aarch64-unknown-linux-gnu",
+        ("windows", "x86_64") => "x86_64-pc-windows-msvc",
+        (os, arch) => panic!("unsupported platform: {os}-{arch}"),
+    }
+}

@@ -15,9 +15,8 @@ fn release_base_url(version: &str) -> String {
 
 fn asset_name(version: &str) -> String {
     format!(
-        "cronyxc-{version}-{os}-{arch}.{ext}",
-        os = platform::os(),
-        arch = platform::arch(),
+        "cronyxc-{version}-{triple}.{ext}",
+        triple = platform::compiler_target_triple(),
         ext = platform::archive_ext(),
     )
 }
